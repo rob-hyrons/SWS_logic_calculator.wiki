@@ -1,0 +1,202 @@
+Wiki: Shutter Motor Calculator Logic & Formulas
+1. Width & Dimension Conversions
+The calculator converts between three width types based on selected Guide Depth and Guide Penetration (from the Guides data sheet).
+	Variables:
+	W_input
+: User-provided width
+	P_guide
+: Penetration depth of the lath into the guide
+	W_guide
+: The full width of the guide profile
+	Logic:
+	If Width Type = Curtain Width (
+W_c
+):
+	Clear Opening (
+W_co
+) = 
+W_c-(2×P_guide)
+	Overall Reveal (
+W_or
+) = 
+W_co+(2×W_guide)
+	If Width Type = Clear Opening (
+W_co
+):
+	Curtain Width (
+W_c
+) = 
+W_co+(2×P_guide)
+	Overall Reveal (
+W_or
+) = 
+W_co+(2×W_guide)
+	If Width Type = Overall (
+W_or
+):
+	Clear Opening (
+W_co
+) = 
+W_or-(2×W_guide)
+	Curtain Width (
+W_c
+) = 
+W_co+(2×P_guide)
+________________________________________
+2. Curtain Properties
+Lath Count & Total Height
+	Height to Cover (
+H_cover
+): 
+("FloorToAxle"-"BottomLathHeight")+"AxleRadius" 
+	Total Laths (
+N
+): 
+"ceil"(H_cover/"LathCompressedHeight")+2
+	Laths to Lift: 
+N-3
+ (Assumes top 3 laths remain on the axle).
+	Extended Height: 
+(N×"LathUncompressedHeight")+"BottomLathHeight" 
+	Compressed Height: 
+(N×"LathCompressedHeight")+"BottomLathHeight" 
+Weight Calculations
+	Lath Weight: 
+"Width(m)"×(N×"LathCompressedHeight"/1000)×"LathKgM2" 
+	Note: If "Powder Coated" is checked, 
+"LathKgM2" 
+ increases by 0.5.
+	Bottom Lath Weight: 
+"Width(m)"×"BottomLathWeightPerMeter" 
+	Endlock Weight:
+	Standard: 
+"Pairs"×2×("Grams"/1000)
+	Wind Lath: Specific loop logic (Cast locks on odd rows, Wind locks on rows 2, 4, 6, 8, and then every 8th).
+	Total Shutter Weight: 
+"LathWeight"+"BottomLathWeight"+"EndlockWeight" 
+	Torque Weight (Lift Weight): 
+"TotalWeight"-("Weight of top 3 laths and their endlocks")
+________________________________________
+3. Axle Structural Analysis
+The calculator performs a deflection analysis using beam theory.
+Support Condition (Axle Fixity)
+The calculator interpolates between a "Simply Supported" and "Fixed" beam based on the Axle Fixity % (
+F
+):
+	Coefficient (
+C
+): 
+5-(4×(F/100))
+	0%
+ (Simply Supported) = 5/384 factor.
+	100%
+ (Fully Fixed) = 1/384 factor.
+Moment of Inertia (
+I
+)
+	Circular Axle: 
+I=π/64×(D^4-d^4)
+	Octagonal Axle: 
+I=(11+8√2)/192×(D^4-d^4)
+	Where 
+D
+ = Outer Diameter, 
+d
+ = Inner Diameter.
+Deflection (
+δ
+)
+δ=(C×W×L^3)/(384×E×I)
+
+	W
+: Total Weight (Curtain + Axle) 
+×9.81
+	L
+: Total Axle Length
+	E
+: Young's Modulus (derived from Material Grade MPa)
+Pass/Fail Criteria
+	Deflection Ratio: 
+L/δ≥400
+	Absolute Max: 
+δ≤25"mm" 
+________________________________________
+4. Torque & Motor Logic
+Dynamic Torque Profile
+The calculator simulates the rolling process in half-revolution steps because the torque requirement changes as the coil diameter increases and hanging weight decreases.
+	Radius (
+R
+): Increases by half the lath thickness per half-revolution.
+	Hanging Weight (
+m
+): Decreases as height lifted increases.
+	Torque (
+T
+): 
+(m×9.81)×R×(1+"Friction%" )
+	Max Torque: The highest value found during the simulation.
+Motor Recommendation
+The system filters the Motors sheet by Manufacturer, Voltage, Usage Type, and Mounting. It then selects the first motor where:
+
+"Torque Min"≤"Max Required Torque"≤"Torque Max" 
+
+________________________________________
+5. Endplate Sizing
+Coil Diameter (
+D_coil
+)
+The maximum coil diameter is calculated based on the Archimedean spiral:
+	Start Diameter: 
+max⁡("AxleDiameter","CollarSize")
+	Growth: Each wrap increases diameter by 
+2×"LathThickness" 
+.
+	Deflection inclusion: If enabled, 
+D_coil=D_coil+δ
+.
+Resultant Forces (Fixing Analysis)
+	Total Shear: 
+("StaticWeightOnPlate"+"SafetyBrakeImpact")×1.2
+	Pull-out Force (
+F_p
+):
+
+F_p=("StaticWeightOnPlate" ×"Offset" )/"FixingHoleSeparation" ×1.2
+
+
+(Includes a 20% Safety Factor).
+________________________________________
+6. Safety Brake Analysis
+Calculates the impact if the shutter falls from a worst-case height (standardized at 1000mm from floor).
+	Fall Distance (
+d_fall
+): 
+1/8
+ of the coil circumference at the fall height.
+	Stop Distance (
+d_stop
+): From safety brake data sheet (standard 10mm).
+	Principle (Work-Energy): 
+mgh=F×d_stop
+	Impact Torque: 
+(mⓜ×gⓜ×d_fall )/d_stop ×"AxleRadius"×1.2
+________________________________________
+7. Wicket Door Logic
+If a Wicket Door is added:
+	Visualization: Laths level with the door are replaced with a "Wicket" graphic.
+	Torque Adjustment: During the torque simulation, if the "hanging" portion of the curtain contains the wicket door area, the weight is reduced:
+
+"Reduction"="WicketArea"×"LathKgM2" 
+
+
+(This usually results in a localized peak in torque as the lightened section is rolled onto the axle).
+________________________________________
+8. Vision Slat Logic
+	Vision Area: 
+("Number of Vision Laths"×"LathUncompressedHeight"×"Width")×"VisionFactor" 
+	Vision Percentage: 
+"Total Vision Area" /"Total Curtain Area" ×100
+	Weight: Calculates the weight of the vision slats using their specific 
+kg/m^2
+ values instead of the main lath.
+
